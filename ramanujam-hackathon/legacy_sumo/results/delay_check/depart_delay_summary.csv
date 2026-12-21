@@ -1,0 +1,5 @@
+scenario,controller,seed,vehicles_in_route_file,vehicles_in_tripinfo,vehicles_still_in_network,vehicles_never_inserted_by_end,mean_depart_delay_s,max_depart_delay_s,mean_waiting_time_s,mean_waiting_plus_depart_delay_s,source_file
+heavy,fixed,1,1100,851,87,162,39.284,464.16,70.485,109.769,results/experiments/heavy_fixed_seed1_tripinfo.xml
+heavy,adaptive,1,1100,835,91,174,32.782,436.52,79.709,112.491,results/experiments/heavy_adaptive_seed1_tripinfo.xml
+unequal,fixed,1,900,639,68,193,48.124,602.98,70.203,118.327,results/experiments/unequal_fixed_seed1_tripinfo.xml
+unequal,adaptive,1,900,777,63,60,29.981,281.25,37.111,67.092,results/experiments/unequal_adaptive_seed1_tripinfo.xml

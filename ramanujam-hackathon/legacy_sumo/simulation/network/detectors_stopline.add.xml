@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional>
+    <!--
+        Stop-line induction loop detectors for TRAFFIQ saturation flow measurement.
+        Each incoming lane (N2C_0, S2C_0, E2C_0, W2C_0) has length 242.80 m in
+        simulation/network/intersection.net.xml.
+        Detectors are placed at pos="242.0" (0.80 m before the stop line) so every
+        departing vehicle must cross them immediately before entering junction C.
+        Output file is set to NUL because evaluation/measure_saturation_flow.py
+        reads crossings live each step via TraCI and deduplicates by vehicle ID.
+    -->
+    <inductionLoop id="det_N" lane="N2C_0" pos="242.0" freq="1" file="NUL"/>
+    <inductionLoop id="det_S" lane="S2C_0" pos="242.0" freq="1" file="NUL"/>
+    <inductionLoop id="det_E" lane="E2C_0" pos="242.0" freq="1" file="NUL"/>
+    <inductionLoop id="det_W" lane="W2C_0" pos="242.0" freq="1" file="NUL"/>
+</additional>

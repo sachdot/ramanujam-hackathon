@@ -1,0 +1,58 @@
+{
+  "tag": "surge_fixed_50_10_seed1",
+  "controller": "FixedTimeController",
+  "duration": 1800,
+  "seed": 1,
+  "rates": {
+    "N": [
+      {
+        "begin": 0,
+        "end": 600,
+        "rate": 300
+      },
+      {
+        "begin": 600,
+        "end": 1200,
+        "rate": 900
+      },
+      {
+        "begin": 1200,
+        "end": 1800,
+        "rate": 300
+      }
+    ],
+    "S": [
+      {
+        "begin": 0,
+        "end": 600,
+        "rate": 300
+      },
+      {
+        "begin": 600,
+        "end": 1200,
+        "rate": 900
+      },
+      {
+        "begin": 1200,
+        "end": 1800,
+        "rate": 300
+      }
+    ],
+    "E": 300,
+    "W": 300
+  },
+  "avg_waiting_time": 87.064,
+  "p95_waiting_time": 360.55,
+  "max_vehicle_wait": 464.0,
+  "avg_travel_time": 165.214,
+  "avg_queue_length": 38.917,
+  "max_queue_length": 84,
+  "throughput": 690,
+  "vehicles_still_in_network_at_end": 65,
+  "max_waiting_per_direction": {
+    "N": 1811.0,
+    "S": 119.0,
+    "E": 2253.0,
+    "W": 2277.0
+  }
+}

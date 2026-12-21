@@ -1,0 +1,26 @@
+{
+  "tag": "heavy_adaptive_alt_a_seed1",
+  "controller": "AdaptiveController",
+  "duration": 1800,
+  "seed": 1,
+  "rates": {
+    "N": 550,
+    "S": 550,
+    "E": 550,
+    "W": 550
+  },
+  "avg_waiting_time": 83.856,
+  "p95_waiting_time": 258.85,
+  "max_vehicle_wait": 472.0,
+  "avg_travel_time": 164.306,
+  "avg_queue_length": 43.958,
+  "max_queue_length": 88,
+  "throughput": 824,
+  "vehicles_still_in_network_at_end": 98,
+  "max_waiting_per_direction": {
+    "N": 2203.0,
+    "S": 893.0,
+    "E": 2246.0,
+    "W": 1454.0
+  }
+}

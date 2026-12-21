@@ -1,0 +1,16 @@
+# Virtual environment
+.venv/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Regenerated SUMO tripinfo XML outputs (keep summary CSVs, JSONs, and figures)
+results/**/*_tripinfo.xml
+results/*_tripinfo.xml
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db

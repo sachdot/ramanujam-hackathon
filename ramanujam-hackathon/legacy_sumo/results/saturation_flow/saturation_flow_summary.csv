@@ -1,0 +1,5 @@
+turning_mode,group,n_seeds,n_total_phases,n_warmup_excluded,n_unsaturated_excluded,n_saturated_used,s_group_green_mean_veh_per_s,s_group_green_std_veh_per_s,s_group_yellow_mean_veh_per_s,s_group_green_plus_yellow_mean_veh_per_s,s_lane_avg_green_mean_veh_per_s,s_lane_avg_green_std_veh_per_s,s_group_green_mean_veh_per_h,s_lane_avg_green_mean_veh_per_h,s_a1_mean_veh_per_s,s_a2_mean_veh_per_s,avg_crossings_group_green,avg_crossings_group_yellow
+default,NS,5,135,10,0,125,0.4867,0.113,0.5093,0.4887,0.2433,0.0565,1752.0,876.0,0.1643,0.3224,14.6,1.53
+default,EW,5,135,10,0,125,0.4771,0.0911,0.4907,0.4783,0.2385,0.0456,1717.4,858.7,0.1667,0.3104,14.31,1.47
+straight,NS,5,135,10,0,125,0.9619,0.0246,0.392,0.9101,0.4809,0.0123,3462.7,1731.3,0.4827,0.4792,28.86,1.18
+straight,EW,5,135,10,0,125,0.9627,0.0234,0.424,0.9137,0.4813,0.0117,3465.6,1732.8,0.483,0.4798,28.88,1.27

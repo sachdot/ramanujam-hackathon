@@ -1,0 +1,7 @@
+scenario,controller,n_seeds,avg_waiting_time_mean,avg_waiting_time_std,p95_waiting_time_mean,p95_waiting_time_std,max_vehicle_wait_mean,max_vehicle_wait_std,avg_travel_time_mean,avg_travel_time_std,avg_queue_length_mean,avg_queue_length_std,max_queue_length_mean,max_queue_length_std,throughput_mean,throughput_std
+unequal,fixed,5,75.46,4.032,254.75,33.626,354.8,70.422,157.247,6.809,28.957,0.751,49.0,0.0,622.0,14.933
+unequal,fixed_50_10,5,51.491,9.646,184.3,39.143,268.8,67.625,120.695,11.873,23.588,4.02,56.2,7.981,753.2,26.957
+unequal,adaptive,5,47.149,9.083,161.81,47.174,254.6,69.966,115.231,9.726,20.757,3.198,47.6,7.021,749.2,34.15
+surge,fixed,5,51.114,1.818,230.15,17.399,320.8,38.836,119.223,2.865,20.798,0.559,50.4,2.302,673.4,9.813
+surge,fixed_50_10,5,89.992,3.992,404.17,24.998,495.6,30.713,169.233,4.966,40.276,1.159,91.8,4.55,672.2,12.814
+surge,adaptive,5,50.472,5.255,189.56,18.746,261.8,37.399,118.161,8.004,20.773,1.838,60.6,3.507,718.4,19.616

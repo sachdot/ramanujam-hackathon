@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.cloud-attachments/
+.DS_Store
+Thumbs.db

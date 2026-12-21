@@ -1,0 +1,13 @@
+scenario,controller,n_seeds,mean_abs_delta_g_ns,boundary_hits_total_mean
+normal,adaptive,5,26.578,14.4
+normal,adaptive_alt_a,5,18.259,7.2
+normal,adaptive_v3,5,19.963,8.4
+heavy,adaptive,5,32.785,26.4
+heavy,adaptive_alt_a,5,27.785,15.4
+heavy,adaptive_v3,5,30.607,18.2
+unequal,adaptive,5,2.467,24.8
+unequal,adaptive_alt_a,5,0.815,26.6
+unequal,adaptive_v3,5,1.482,26.2
+surge,adaptive,5,11.244,15.4
+surge,adaptive_alt_a,5,9.778,13.6
+surge,adaptive_v3,5,11.244,14.8

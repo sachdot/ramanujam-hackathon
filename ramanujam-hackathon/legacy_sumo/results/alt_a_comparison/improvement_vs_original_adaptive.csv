@@ -1,0 +1,5 @@
+scenario,controller,baseline,avg_waiting_time_pct_improvement,p95_waiting_time_pct_improvement,max_vehicle_wait_pct_improvement,avg_travel_time_pct_improvement,avg_queue_length_pct_improvement,max_queue_length_pct_improvement,throughput_pct_improvement,seeds_beat_baseline_avg_wait
+normal,adaptive_alt_a,adaptive,-8.39,-27.03,-28.83,-5.49,-9.35,-5.15,-1.62,1/5
+heavy,adaptive_alt_a,adaptive,-3.4,-3.9,-14.58,-2.95,-4.79,-2.9,-0.41,2/5
+unequal,adaptive_alt_a,adaptive,-11.47,-17.06,-6.83,-5.79,-12.63,-15.55,-1.09,0/5
+surge,adaptive_alt_a,adaptive,-8.47,-6.86,-6.19,-4.92,-11.56,-9.24,0.33,1/5

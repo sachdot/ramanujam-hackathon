@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<routes>
+    <!-- Saturation flow test: 100% straight | duration=1800s | seed=3 -->
+    <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="5.0" maxSpeed="13.89" />
+    <routeDistribution id="dist_N">
+        <route id="N_straight" edges="N2C C2S" probability="1.00" />
+    </routeDistribution>
+    <routeDistribution id="dist_S">
+        <route id="S_straight" edges="S2C C2N" probability="1.00" />
+    </routeDistribution>
+    <routeDistribution id="dist_E">
+        <route id="E_straight" edges="E2C C2W" probability="1.00" />
+    </routeDistribution>
+    <routeDistribution id="dist_W">
+        <route id="W_straight" edges="W2C C2E" probability="1.00" />
+    </routeDistribution>
+    <flow id="flow_E" type="car" route="dist_E" begin="0" end="1800" vehsPerHour="1200" />
+    <flow id="flow_N" type="car" route="dist_N" begin="0" end="1800" vehsPerHour="1200" />
+    <flow id="flow_S" type="car" route="dist_S" begin="0" end="1800" vehsPerHour="1200" />
+    <flow id="flow_W" type="car" route="dist_W" begin="0" end="1800" vehsPerHour="1200" />
+</routes>

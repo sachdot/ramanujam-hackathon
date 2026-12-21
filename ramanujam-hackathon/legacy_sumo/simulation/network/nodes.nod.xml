@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nodes>
+    <!-- Center signalized intersection at origin (0, 0) -->
+    <node id="C" x="0.0" y="0.0" type="traffic_light"/>
+
+    <!-- Four approach endpoints, each 250 m from the center -->
+    <node id="N" x="0.0" y="250.0" type="priority"/>
+    <node id="S" x="0.0" y="-250.0" type="priority"/>
+    <node id="E" x="250.0" y="0.0" type="priority"/>
+    <node id="W" x="-250.0" y="0.0" type="priority"/>
+</nodes>

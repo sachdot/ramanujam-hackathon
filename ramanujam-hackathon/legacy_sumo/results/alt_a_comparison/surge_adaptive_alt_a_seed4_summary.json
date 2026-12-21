@@ -1,0 +1,58 @@
+{
+  "tag": "surge_adaptive_alt_a_seed4",
+  "controller": "AdaptiveController",
+  "duration": 1800,
+  "seed": 4,
+  "rates": {
+    "N": [
+      {
+        "begin": 0,
+        "end": 600,
+        "rate": 300
+      },
+      {
+        "begin": 600,
+        "end": 1200,
+        "rate": 900
+      },
+      {
+        "begin": 1200,
+        "end": 1800,
+        "rate": 300
+      }
+    ],
+    "S": [
+      {
+        "begin": 0,
+        "end": 600,
+        "rate": 300
+      },
+      {
+        "begin": 600,
+        "end": 1200,
+        "rate": 900
+      },
+      {
+        "begin": 1200,
+        "end": 1800,
+        "rate": 300
+      }
+    ],
+    "E": 300,
+    "W": 300
+  },
+  "avg_waiting_time": 51.512,
+  "p95_waiting_time": 203.4,
+  "max_vehicle_wait": 282.0,
+  "avg_travel_time": 118.085,
+  "avg_queue_length": 22.456,
+  "max_queue_length": 62,
+  "throughput": 717,
+  "vehicles_still_in_network_at_end": 69,
+  "max_waiting_per_direction": {
+    "N": 2197.0,
+    "S": 107.0,
+    "E": 1999.0,
+    "W": 1228.0
+  }
+}

@@ -1,0 +1,411 @@
+TRAFFIQ - COMPLETE PROJECT WORK LOG
+Intelligent Urban Traffic Prediction and Adaptive Signal Optimization
+Workspace: c:\Users\user\Desktop\TRAFFIQ
+================================================================================
+
+This file records every task, file, test, simulation run, bug fix, experiment
+result, and visual asset completed from the start of the project to date.
+
+
+--------------------------------------------------------------------------------
+PHASE 1: ENVIRONMENT CHECK, VIRTUAL ENVIRONMENT & PROJECT STRUCTURE
+--------------------------------------------------------------------------------
+Environment verified:
+- Python: Python 3.15.3 (C:\Users\user\AppData\Local\Microsoft\WindowsApps\python.exe)
+- Git: git version 2.56.1.windows.2
+- SUMO: Eclipse SUMO sumo 1.29.0 (C:\Program Files\SUMO\bin\sumo.exe)
+- netconvert: Eclipse SUMO netconvert 1.29.0 (C:\Program Files\SUMO\bin\netconvert.exe)
+- Windows Machine environment variables:
+  * SUMO_HOME = C:\Program Files\SUMO\
+  * Machine PATH includes C:\Program Files\SUMO\bin and C:\Program Files\SUMO\tools
+  * Note: Antigravity's initial terminal session had a stale Process env snapshot.
+    Did NOT run setx (to avoid duplicating Machine variables or truncating PATH).
+    Created simulation/sumo_env.py so all scripts work reliably regardless of PATH.
+
+Virtual environment (.venv):
+- Created .venv/ and upgraded pip to 26.3.1.
+- Installed and verified imports (ALL_IMPORTS_OK):
+  numpy==2.5.5, pandas==3.1.2, matplotlib==3.11.2, scipy==1.18.1,
+  scikit-learn==1.10.0, networkx==3.7, streamlit==1.68.0, plotly==7.2.0,
+  traci==1.29.0, sumolib==1.29.0
+- Wrote requirements.txt (49 pinned packages).
+- Installed pytest==9.2.0 afterward to run unit and smoke tests.
+  (Note: pytest is installed in .venv; not yet appended to requirements.txt.)
+
+Project directories created:
+- data/, simulation/network/, simulation/vehicles/, algorithms/, optimization/,
+  evaluation/, dashboard/, results/, tests/
+- Unused placeholders intentionally left empty:
+  evaluation/metrics.py, dashboard/app.py, README.md, data/
+
+Architecture document created:
+- ARCHITECTURE.md: module purposes, inputs/outputs, data flow, Mermaid diagram,
+  5 core metrics, 24-hour build plan, and deferred future work (ML prediction,
+  route optimization, RL, multi-intersection coordination, camera ingestion,
+  emergency/pedestrian phases).
+
+
+--------------------------------------------------------------------------------
+PHASE 2: PURE MATHEMATICAL CORE & ASSUMPTIONS
+--------------------------------------------------------------------------------
+Files created:
+- evaluation/traffic_math.py (pure Python + NumPy, no SUMO dependency):
+  1. traffic_density(num_vehicles, road_length_km, num_lanes=1) -> veh/km/lane
+  2. traffic_flow(density, avg_speed) -> veh/h (q = k * v)
+  3. update_queue(Q, arrivals, departures) -> int (max(0, Q + A - D))
+  4. departures_in_green(green_seconds, saturation_flow_veh_per_hour, queue_plus_arrivals)
+  5. average_waiting_time(total_wait_seconds, num_vehicles) -> s (0.0 if 0 vehicles)
+  6. estimate_demand(arrival_count, window_seconds) -> veh/h
+  (Webster delay skipped intentionally. Negative values / invalid denominators raise ValueError.)
+- tests/test_traffic_math.py: 10 pytest unit tests (normal cases, zero-vehicle
+  cases, multi-step queue growth [2, 4, 6, 8, 10], non-negative queue clamping,
+  and ValueError validation).
+- docs/assumptions.md: units standard, signal parameters (dt = 1 s,
+  saturation flow = 1800 veh/h/lane, yellow = 3 s, lost time = 4 s/phase,
+  planned min/max green 10 s / 60 s), and modeling assumptions.
+
+Import fix for running pytest from root:
+- Added empty marker files without changing any logic or tests:
+  conftest.py, evaluation/__init__.py, tests/__init__.py
+- Verified: 10 passed in 0.71s.
+
+
+--------------------------------------------------------------------------------
+PHASE 3: SUMO INTERSECTION NETWORK & TRAFFIC DEMAND
+--------------------------------------------------------------------------------
+Files created:
+- simulation/__init__.py
+- simulation/sumo_env.py: reads SUMO_HOME (fallback C:\Program Files\SUMO),
+  adds SUMO_HOME/tools to sys.path, exposes SUMO_BINARY, SUMO_GUI_BINARY,
+  NETCONVERT_BINARY, and verify_binaries().
+- simulation/network/nodes.nod.xml: center node C (traffic_light) at (0,0) and
+  N, S, E, W endpoints 250 m away.
+- simulation/network/edges.edg.xml: incoming (N2C, S2C, E2C, W2C) and outgoing
+  (C2N, C2S, C2E, C2W), 1 lane each, speed 13.89 m/s (~50 km/h).
+- simulation/network/tll.tll.xml: explicit 4-phase static signal:
+  * Phase 0 (30 s): GGgrrrGGgrrr (N-S green, E-W red)
+  * Phase 1 (3 s):  yyyrrryyyrrr (N-S yellow, E-W red)
+  * Phase 2 (30 s): rrrGGgrrrGGg (E-W green, N-S red)
+  * Phase 3 (3 s):  rrryyyrrryyy (E-W yellow, N-S red)
+  Link index order: N(r,s,l)=[0..2], E(r,s,l)=[3..5], S(r,s,l)=[6..8], W(r,s,l)=[9..11]
+  Legend: G = protected green, g = permissive green (left turns yield), y = yellow, r = red.
+- simulation/network/build_network.py: builds intersection.net.xml via netconvert
+  (--no-turnarounds=true) and prints link map + phases.
+- simulation/network/intersection.net.xml: compiled network (242.80 m edges, 1 lane each,
+  12 controlled links, speed 13.89 m/s).
+- simulation/traffic_simulation.py: generate_routes(rates, duration, seed, output_file)
+  with 70% straight, 15% left, 15% right via <routeDistribution> + <flow>.
+- simulation/vehicles/default.rou.xml: default 400 veh/h each direction, 1800 s, seed 42.
+- simulation/intersection.sumocfg: links net + default routes, step-length=1,
+  end=1800, time-to-teleport=-1, seed=42.
+
+Verification:
+- 600 s headless test: exit code 0, 268 inserted, 44 running, 224 arrived,
+  0 waiting, 0 warnings/errors, runtime 0.12s (5217x real-time).
+- Launched sumo-gui.exe once to inspect visually.
+
+
+--------------------------------------------------------------------------------
+PHASE 4: TRACI RUNNER, METRICS & FIXED-TIME BASELINE
+--------------------------------------------------------------------------------
+Files created:
+- algorithms/__init__.py
+- algorithms/base_controller.py: BaseController(tls_id="C") with attach_traci() and step(t).
+- algorithms/fixed_controller.py: FixedTimeController(green_ns=30, green_ew=30, yellow=3).
+  Actively installs program "traffiq_controller" and drives transitions via TraCI
+  setPhase / setPhaseDuration (same mechanism as adaptive controllers).
+- simulation/runner.py: run_simulation(controller, rates, duration=1800, seed=42,
+  gui=False, tag="run", route_file=None, results_dir=None).
+  * Disables teleporting (--time-to-teleport -1), writes tripinfo XML.
+  * Always closes TraCI in finally block.
+  * Logs per-second CSV: time, current_phase, queue_N/S/E/W, total_queue,
+    waiting_N/S/E/W, vehicles_in_network, vehicles_arrived_so_far.
+  * Writes summary JSON: avg_waiting_time, p95_waiting_time, max_vehicle_wait,
+    avg_travel_time, avg_queue_length, max_queue_length, throughput,
+    vehicles_still_in_network_at_end, max_waiting_per_direction.
+  * Saves <tag>_decisions.csv if controller supports save_decisions().
+- main.py: CLI entry point (--controller fixed|adaptive, --method optimizer|proportional,
+  --scenario default|unequal, --duration, --seed, --gui, --tag).
+- tests/test_runner.py: 120 s smoke test verifying CSV columns, non-negative queues,
+  total_queue sum, phase cycle {0,1,2,3}, and summary JSON keys.
+
+Baseline run (fixed_baseline, 400 veh/h each, 1800 s, seed 42):
+- Verified exact phase cycle from CSV: [[0, 30], [1, 3], [2, 30], [3, 3], ...]
+- avg_waiting_time = 33.40 s, p95_waiting_time = 102.00 s, max_vehicle_wait = 175.00 s,
+  avg_travel_time = 89.68 s, avg_queue_length = 14.46 veh, max_queue_length = 37,
+  throughput = 745, still_in_network = 55, max_wait N/S/E/W = 1346/738/801/824 s.
+- Outputs: results/fixed_baseline_timeseries.csv, _summary.json, _tripinfo.xml.
+
+
+--------------------------------------------------------------------------------
+PHASE 5: ADAPTIVE CONTROLLER & SCIPY OPTIMIZER
+--------------------------------------------------------------------------------
+Files created / updated:
+- docs/adaptive_model.md: plain-language documentation of signal groups (NS, EW),
+  fixed cycle C=66 s, lost time L=6 s, green budget 60 s, bounds [10, 50] s,
+  EMA arrival rate (alpha=0.5), delay + leftover-queue + anti-starvation objective
+  (beta=0.01), proportional fallback, and safety guarantees.
+- optimization/__init__.py
+- optimization/signal_optimizer.py: optimize_green_split(q, lam, w, C=66, L=6,
+  g_min=10, g_max=50, s=0.5, method="optimizer", starvation_weight=0.01).
+  * "optimizer": scipy.optimize.minimize_scalar (bounded) + checks nearby integers,
+    bounds, and piecewise kink points for exact discrete optimum.
+  * "proportional": proportional split of (60 - 2*g_min) using q + lam*C + 0.01*w.
+  * Zero traffic returns (30, 30); never returns NaN; guarantees g_NS + g_EW == C - L.
+- algorithms/adaptive_controller.py: AdaptiveController(method="optimizer", C=66,
+  g_min=10, g_max=50, yellow=3, s=0.5, ema_alpha=0.5, max_change=None, tls_id="C").
+  * Measures q_NS/q_EW (summed halting vehicles on N2C+S2C / E2C+W2C),
+    lambda_NS/lambda_EW (EMA of unique new vehicle IDs per cycle / C),
+    w_NS/w_EW (summed accumulated waiting time across both opposite edges).
+  * Logs every cycle decision to results/<tag>_decisions.csv.
+  * Safety assertions: 10 <= g_i <= 50, g_NS + g_EW == 60, yellow always 3 s,
+    no conflicting greens, max red <= 53 s.
+- tests/test_signal_optimizer.py: 8 parametrized tests (optimizer + proportional):
+  zero traffic -> 30/30, heavy NS -> g_NS > g_EW, 1000 random inputs check,
+  extreme inputs with no NaN.
+
+Initial seed-42 runs (1800 s, optimizer):
+- default (400 each): Fixed vs Adaptive -> avg wait 33.40 vs 33.44 s (+0.1% worse),
+  P95 102.00 vs 96.05 s (-5.8%), max wait 175 vs 127 s (-27.4%), max Q 37 vs 31 (-16.2%),
+  throughput 745 vs 760 (+2.0%).
+- unequal (700 NS / 200 EW): Fixed vs Adaptive -> avg wait 59.23 vs 49.39 s (-16.6%),
+  P95 239.05 vs 142.00 s (-40.6%), max wait 423 vs 205 s (-51.5%),
+  travel 129.64 vs 118.96 s (-8.2%), avg Q 24.44 vs 21.46 (-12.2%),
+  throughput 672 vs 757 (+12.6%).
+
+
+--------------------------------------------------------------------------------
+PHASE 6: 60-RUN EXPERIMENT SUITE, ANALYSIS & FIGURES
+--------------------------------------------------------------------------------
+Files created / updated:
+- simulation/scenarios.py: defines 4 scenarios (all 1800 s):
+  1. normal:  N=S=E=W=400 veh/h
+  2. heavy:   N=S=E=W=550 veh/h
+  3. unequal: N=S=700, E=W=200 veh/h
+  4. surge:   base 300 veh/h; N and S surge to 900 veh/h during t=600..1200 s
+- simulation/traffic_simulation.py: extended generate_routes() to support
+  time-varying flow segments while keeping the old signature compatible.
+- BUG CAUGHT & FIXED: In the initial pass, SUMO ignored out-of-order <flow>
+  elements in surge (flow_S_0, flow_S_1, flow_E, flow_W). Fixed generate_routes()
+  to sort all <flow> elements by (begin, direction, segment_index). Cleared only
+  the invalid surge_* cache files and re-ran all 15 surge runs cleanly with zero
+  warnings. (45 valid normal/heavy/unequal runs reused from cache.)
+- algorithms/adaptive_controller.py: added optional max_change parameter
+  (max_change=10 for adaptive_smooth; None keeps original behavior).
+- tests/test_adaptive_controller.py: 2 tests verifying max_change=10 limit and
+  sorted segmented flows for surge.
+- evaluation/run_experiments.py: resumable 60-run suite (4 scenarios x 3 controllers
+  x 5 seeds = 60 runs), shared route files per (scenario, seed), saved to
+  results/experiments/ and results/all_runs.csv.
+  Runtime: initial 60-run pass 2076.8 s (34.61 min); corrected 15-run surge re-run
+  341.4 s (5.69 min).
+- evaluation/analyze.py: generated results/summary_table.csv and
+  results/improvement_table.csv.
+- evaluation/plot_results.py: generated 7 PNG figures (200 dpi) in results/figures/:
+  * bar_avg_waiting_time.png
+  * bar_avg_queue_length.png
+  * bar_max_queue_length.png
+  * bar_throughput.png
+  * surge_queue_timeseries.png
+  * green_split_unequal.png
+  * green_split_normal.png
+- results/EXPERIMENT_NOTES.md: plain-language summary of setup, fairness controls,
+  bug fix, full tables, honest losses, and limitations.
+
+Key experiment results (% improvement vs fixed, positive = better, 5 seeds):
+- unequal:
+  * adaptive:        AvgWait +37.52%, P95 +36.48%, MaxWait +28.24%, Travel +26.72%,
+                     AvgQ +28.32%, MaxQ +2.86%, Throughput +20.45%, Wins 5/5
+  * adaptive_smooth: AvgWait +34.81%, P95 +34.58%, MaxWait +33.65%, Travel +24.61%,
+                     AvgQ +24.99%, MaxQ +0.41%, Throughput +19.42%, Wins 5/5
+- surge:
+  * adaptive:        AvgWait +1.25%, P95 +17.64%, MaxWait +18.39%, Travel +0.89%,
+                     AvgQ +0.12%, MaxQ -20.24%, Throughput +6.68%, Wins 2/5
+  * adaptive_smooth: AvgWait -0.07%, P95 +16.77%, MaxWait +17.39%, Travel +0.74%,
+                     AvgQ -1.93%, MaxQ -23.41%, Throughput +6.65%, Wins 3/5
+  (Note: fixed backed up to the 250 m spawn edge: 725.4 inserted vs 771-774 for adaptive.)
+- normal:
+  * adaptive:        AvgWait -6.18%, P95 +0.60%, MaxWait +5.92%, Travel -3.48%,
+                     AvgQ -6.34%, MaxQ -4.30%, Throughput -0.08%, Wins 3/5
+  * adaptive_smooth: AvgWait +3.92%, P95 +4.90%, MaxWait -4.93%, Travel +3.05%,
+                     AvgQ +3.76%, MaxQ +6.99%, Throughput -0.21%, Wins 3/5
+- heavy (where adaptive lost):
+  * adaptive:        AvgWait -1.18%, P95 -8.71%, MaxWait -5.68%, Travel +0.89%,
+                     AvgQ -1.50%, MaxQ -23.58%, Throughput -0.55%, Wins 2/5
+  * adaptive_smooth: AvgWait -11.16%, P95 -7.40%, MaxWait -3.73%, Travel -8.11%,
+                     AvgQ -10.39%, MaxQ -20.00%, Throughput -1.16%, Wins 0/5
+
+
+--------------------------------------------------------------------------------
+PHASE 7: PPT SLIDE GRAPHICS (MATPLOTLIB ONLY, 16:9, 200 DPI)
+--------------------------------------------------------------------------------
+- Created evaluation/make_slide_figures.py reading strictly from CSVs.
+- Generated 5 PNGs (12 x 6.75 in, 200 dpi) in results/figures/slides/:
+  1. architecture_diagram.png (real implemented modules only)
+  2. adaptive_flowchart.png   (8-step cycle flowchart + constraints + safety bar)
+  3. signal_phases.png        (color-coded 4-phase table + G/g/y/r legend)
+  4. headline_result.png      (unequal Fixed vs Adaptive: Avg Wait, P95, Throughput)
+  5. results_overview.png     (green/red % improvement table, honest values)
+- Visually inspected all 5 PNGs; fixed column overlap in signal_phases.png and
+  matched headline_result.png badges to .2f% precision.
+
+
+--------------------------------------------------------------------------------
+PHASE 8: READ-ONLY INSPECTIONS & SATURATION-FLOW MEASUREMENT
+--------------------------------------------------------------------------------
+Read-only inspections completed:
+- simulation/network/intersection.net.xml: verified 1 lane per incoming/outgoing
+  edge (242.80 m, 13.89 m/s), link indices 0..11, and exact 1-to-1 match with
+  the 12-character signal state strings in FixedTimeController and AdaptiveController.
+- algorithms/adaptive_controller.py: documented exact calculation of q, lambda (EMA),
+  and w (all summed across the combined 2-lane group; both lanes get green together;
+  optimizer still receives conservative single-lane s = 0.5 veh/s).
+
+Standalone saturation-flow tool created (no existing controllers/optimizer/net modified):
+- simulation/network/detectors_stopline.add.xml: 4 inductionLoop detectors
+  (det_N, det_S, det_E, det_W) at pos=242.0 (0.80 m before stop line), file="NUL".
+- evaluation/measure_saturation_flow.py:
+  * Uses traci.inductionloop.getVehicleData() (fixed from getLastStepVehicleData
+    for SUMO 1.29.0) and counts only completed crossings (leaveTime >= 0.0),
+    deduplicated by vehicle ID.
+  * Verifies getPhase() and getRedYellowGreenState() every second (0 mismatches).
+  * Excludes warmup cycles (cycle <= 2), unsaturated phases (any approach queue == 0),
+    and incomplete green/yellow pairs at simulation end.
+  * Verified detector counts 1-to-1 against actual edge exits (0 missed, 0 extra).
+  * Fixed green-plus-yellow formula to divide by (green_duration_s + yellow_duration_s).
+  * Investigated why straight G+Y (0.91 veh/s) < green-only (0.96 veh/s): confirmed NO
+    bug — pure weighted-average math because straight yellow rate (~0.39-0.42 veh/s)
+    is below green rate (~0.96 veh/s), whereas default yellow rate (~0.49-0.51 veh/s)
+    is slightly above blocked green rate (~0.48 veh/s).
+  * Added s_group_yellow_veh_per_s (and s_group_yellow_mean_veh_per_s in summary)
+    with safe zero-duration handling.
+- tests/test_saturation_flow_math.py: 6 unit tests covering green rate, yellow rate,
+  weighted-average identity, combined < green and combined > green cases, zero
+  durations, and summary aggregation.
+
+Full pytest suite result after all additions:
+- 27 passed in 32.04s:
+  * tests/test_adaptive_controller.py (2)
+  * tests/test_runner.py (1)
+  * tests/test_saturation_flow_math.py (6)
+  * tests/test_signal_optimizer.py (8)
+  * tests/test_traffic_math.py (10)
+
+Full saturation-flow experiment completed (exit code 0, runtime 3m58s):
+- Settings: modes = straight & default, rate = 1200 veh/h/approach, duration = 1800 s,
+  green = 30 s, yellow = 3 s, warmup_cycles = 2, seeds = 1, 2, 3, 4, 5.
+- Outputs:
+  * results/saturation_flow/saturation_flow_phases.csv (540 rows)
+  * results/saturation_flow/saturation_flow_summary.csv
+- Phase counts: 135 recorded, 10 warmup excluded, 0 unsaturated excluded,
+  125 valid saturated phases used per (mode, group). 0 failed simulations.
+  (18 s tail after cycle 27 excluded as incomplete.)
+
+Measured results (mean +/- std, n = 125 saturated phases each):
+- default (70/15/15):
+  * NS: group green = 0.4867 +/- 0.1130 veh/s | lane green = 0.2433 +/- 0.0565 veh/s
+        (876.0 +/- 203.5 veh/h/lane) | yellow = 0.5093 +/- 0.1724 veh/s
+        | G+Y = 0.4887 +/- 0.1010 veh/s
+  * EW: group green = 0.4771 +/- 0.0911 veh/s | lane green = 0.2385 +/- 0.0456 veh/s
+        (858.7 +/- 164.0 veh/h/lane) | yellow = 0.4907 +/- 0.1671 veh/s
+        | G+Y = 0.4783 +/- 0.0816 veh/s
+- straight (100%):
+  * NS: group green = 0.9619 +/- 0.0246 veh/s | lane green = 0.4809 +/- 0.0123 veh/s
+        (1731.4 +/- 44.2 veh/h/lane) | yellow = 0.3920 +/- 0.2202 veh/s
+        | G+Y = 0.9101 +/- 0.0211 veh/s
+  * EW: group green = 0.9627 +/- 0.0234 veh/s | lane green = 0.4813 +/- 0.0117 veh/s
+        (1732.8 +/- 42.2 veh/h/lane) | yellow = 0.4240 +/- 0.2333 veh/s
+        | G+Y = 0.9137 +/- 0.0172 veh/s
+
+Optimizer saturation-flow parameter s has NOT been changed yet (awaiting review).
+Note: default combined group rate (~0.482 veh/s average) is very close to the
+conservative s = 0.5 veh/s currently used in AdaptiveController, while 100% straight
+is ~0.962 veh/s per 2-lane group (~1732 veh/h/lane).
+
+
+--------------------------------------------------------------------------------
+PENDING / NOT BUILT (INTENTIONALLY DEFERRED)
+--------------------------------------------------------------------------------
+- evaluation/metrics.py, dashboard/app.py, README.md, and data/ remain unused.
+- ML prediction, route optimization, RL, and multi-intersection coordination
+  are out of scope for the current single-intersection prototype.
+- pytest==9.2.0 is installed in .venv but not yet added to requirements.txt.
+- Any decision on updating AdaptiveController's saturation flow parameter s is
+  pending user review.
+
+
+--------------------------------------------------------------------------------
+PHASE 9: MATHEMATICAL & UNIT-CONSISTENCY AUDIT (READ-ONLY)
+--------------------------------------------------------------------------------
+Audited optimization/signal_optimizer.py, algorithms/adaptive_controller.py,
+evaluation/measure_saturation_flow.py, docs/adaptive_model.md, and docs/assumptions.md.
+
+Key findings:
+1. Input measurements (q, lambda, w):
+   - All three represent the COMBINED two-approach signal group (N2C+S2C for NS,
+     E2C+W2C for EW).
+   - Units: q in veh, lambda in veh/s, w in veh*s (vehicle-seconds).
+2. Saturation flow s = 0.5 veh/s:
+   - Mathematically acts as combined-group saturation flow in q + lam*C - s*g.
+   - Empirically well-matched to default 70/15/15 mix (measured 0.4867 NS / 0.4771 EW),
+     whereas 0.962 veh/s applies only to 100% straight traffic.
+3. Objective function dimensional issues in original optimizer:
+   - D_uniform = lam * (C - g)^2 / (2*C) has units of veh (missing factor of C; 66x smaller
+     than overflow_penalty in veh*s).
+   - D_starvation = beta * w * (C - g) has units veh*s^2 unless beta has units s^-1.
+
+
+--------------------------------------------------------------------------------
+PHASE 10: ALTERNATIVE A (optimizer_v2) IMPLEMENTATION & 20-RUN COMPARISON
+--------------------------------------------------------------------------------
+Implemented Alternative A (method="optimizer_v2") without modifying original
+"optimizer" or "proportional":
+- Formula (all terms in veh*s/cycle, no starvation penalty):
+  D_i(g) = lam_i * (C - g)^2 / 2 + q_i * (C - g) + C * max(0, q_i + lam_i*C - s*g)
+- Solver: exhaustive integer evaluation over g_NS in [10, 50], g_EW = 60 - g_NS,
+  deterministic tie-breaking within 1e-9 toward 30/30.
+- Files modified: optimization/signal_optimizer.py, algorithms/adaptive_controller.py,
+  docs/adaptive_model.md, tests/test_signal_optimizer.py.
+- Unit tests: 34 passed in 1.77s (pure-Python suite).
+
+Pre-experiment verification:
+- Confirmed all 20 shared route files exist in simulation/vehicles/experiments/.
+- Confirmed 20 cached fixed and 20 cached original adaptive summaries exist.
+
+Controlled 20-run comparison (evaluation/run_alt_a_comparison.py):
+- Ran 20 new adaptive_alt_a (optimizer_v2) runs (4 scenarios x 5 seeds, 1800 s each)
+  saved strictly under results/alt_a_comparison/ (0 failed, 0 duplicates, 0 missing).
+  Runtime: 565.8 s (9.43 min).
+- Outputs: results/alt_a_comparison/{all_runs.csv, summary_table.csv,
+  improvement_vs_fixed.csv, improvement_vs_original_adaptive.csv, switching_stability.csv}.
+- Key findings:
+  * Reduced boundary switching vs original adaptive:
+    - normal: boundary hits 14.4 -> 7.2, |dG| 26.58 -> 18.26 s
+    - heavy:  boundary hits 26.4 -> 15.4, |dG| 32.78 -> 27.79 s
+    - surge:  boundary hits 15.4 -> 13.6, |dG| 11.24 ->  9.78 s
+  * Still strongly beat fixed on unequal (-30.35% avg wait, +19.13% throughput, 5/5 wins).
+  * Performed worse than original adaptive on all 6 delay/travel/queue metrics across
+    all 4 scenarios (4/20 seed wins vs original), motivating an ablation of the
+    missing w_i fairness term.
+
+
+--------------------------------------------------------------------------------
+PHASE 11: optimizer_v3 (ALTERNATIVE A + FAIRNESS TERM) IMPLEMENTATION
+--------------------------------------------------------------------------------
+Read-only mathematical review followed by implementation (no SUMO runs, no git push):
+- Added _group_delay_v3(g, q, lam, w, C, s, beta_tilde=0.66) in
+  optimization/signal_optimizer.py:
+  D_i(g) = lam_i*(C-g)^2/2 + q_i*(C-g) + C*max(0, q_i + lam_i*C - s*g)
+           + 0.66 * w_i * (C - g) / C
+  All terms strictly in veh*s/cycle; beta_tilde = 0.66 preselected a priori
+  from 0.01 * C (0.01 * 66).
+- Solver: exhaustive integer evaluation [10, 50] with deterministic tie-breaking
+  toward 30/30.
+- Files modified:
+  * optimization/signal_optimizer.py
+  * algorithms/adaptive_controller.py (accepted method="optimizer_v3")
+  * docs/adaptive_model.md (documented v3 formula, units, and v2 vs v3 ablation)
+  * tests/test_signal_optimizer.py (parametrized v3 + hand-calc, 100-seed
+    exhaustive optimality, and fairness/symmetry tests)
+- Unit tests: .\venv\Scripts\pytest.exe -v --ignore=tests/test_runner.py
+  -> 41 passed, 0 failed in 2.89s.

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TRAFFIQ — Adaptive signal control prototype</title>
+  <meta name="description" content="TRAFFIQ: capacity-aware adaptive traffic signal control for a two-junction corridor. Ramanujan MathMode 2026, Problem P4.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="topline">
+      <span>Ramanujan MathMode 2026 · Problem P4</span>
+      <span class="topline-mid">Adaptive signal control · prototype v2</span>
+      <span>Amrita Vishwa Vidyapeetham, Chennai</span>
+    </div>
+
+    <div class="mast">
+      <div class="mast-brand">
+        <svg class="mast-mark" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true">
+          <rect width="48" height="48" fill="#c8401f"/>
+          <rect x="7" y="12" width="20" height="4" fill="#f4eee0"/>
+          <rect x="7" y="22" width="30" height="4" fill="#f4eee0"/>
+          <rect x="7" y="32" width="13" height="4" fill="#f4eee0"/>
+          <circle cx="37" cy="14" r="5" fill="#f4eee0"/>
+        </svg>
+        <h1>TRAFFIQ</h1>
+      </div>
+      <p class="mast-line">Capacity-aware adaptive traffic signal control for a two-junction corridor.</p>
+      <p class="tagline">Don’t give green to a road that has nowhere to go.</p>
+    </div>
+
+    <nav class="index" role="tablist" aria-label="Prototype sections">
+      <button class="tab-btn active" role="tab" data-tab="replay" aria-selected="true">
+        <span class="idx">01</span>
+        <span class="idx-name">Corridor replay</span>
+        <span class="idx-sub">Watch the rule run, cycle by cycle</span>
+      </button>
+      <button class="tab-btn" role="tab" data-tab="lab" aria-selected="false">
+        <span class="idx">02</span>
+        <span class="idx-name">Rule lab</span>
+        <span class="idx-sub">One green phase, solved by hand</span>
+      </button>
+      <button class="tab-btn" role="tab" data-tab="bench" aria-selected="false">
+        <span class="idx">03</span>
+        <span class="idx-name">Benchmark</span>
+        <span class="idx-sub">100 seeds, 60 cycles, three controllers</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- ============ CORRIDOR REPLAY ============ -->
+    <section id="tab-replay" class="tab active" role="tabpanel">
+      <div class="view-head">
+        <span class="view-no">01</span>
+        <h2>Corridor replay</h2>
+        <p>Two junctions, one 30-vehicle block, three controllers on the same arrivals.</p>
+      </div>
+
+      <div class="desk">
+        <div class="desk-controls">
+          <div class="control-group">
+            <label for="rp-scenario">Scenario</label>
+            <select id="rp-scenario">
+              <option value="bottleneck">Bottleneck (60 cycles)</option>
+              <option value="peak_bottleneck">Peak bottleneck (60 cycles)</option>
+              <option value="open_road">Open road (60 cycles)</option>
+              <option value="worked">Worked example (1 cycle)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="rp-seed">Random seed</label>
+            <div class="inline">
+              <input id="rp-seed" type="number" min="0" max="9999" value="0" step="1">
+              <button id="rp-dice" class="btn small" title="Pick a random seed" aria-label="Pick a random seed">⟳</button>
+            </div>
+          </div>
+          <div class="control-group range-group">
+            <label for="rp-error">Sensor error <output id="rp-error-out">±2 spaces</output></label>
+            <input id="rp-error" type="range" min="0" max="5" step="1" value="2">
+          </div>
+          <div class="control-group range-group">
+            <label for="rp-margin">Safety margin <output id="rp-margin-out">2 spaces</output></label>
+            <input id="rp-margin" type="range" min="0" max="5" step="1" value="2">
+          </div>
+          <div class="control-group">
+            <label for="rp-compare">Compare</label>
+            <select id="rp-compare">
+              <option value="qo_tf">Queue-only vs TRAFFIQ</option>
+              <option value="fx_tf">Fixed vs TRAFFIQ</option>
+              <option value="fx_qo">Fixed vs Queue-only</option>
+              <option value="tf_only">TRAFFIQ only</option>
+            </select>
+          </div>
+          <div class="control-group range-group">
+            <label for="rp-speed">Speed <output id="rp-speed-out">1.0 s / cycle</output></label>
+            <input id="rp-speed" type="range" min="1" max="10" step="1" value="6">
+          </div>
+        </div>
+        <div class="transport">
+          <button id="rp-play" class="btn primary">▶ Play</button>
+          <button id="rp-step" class="btn">Step cycle</button>
+          <button id="rp-finish" class="btn">Finish</button>
+          <button id="rp-reset" class="btn">Reset</button>
+        </div>
+      </div>
+      <p class="note" id="rp-note"></p>
+
+      <div class="replay-grid" id="rp-cards"></div>
+
+      <div class="replay-lower">
+        <div class="chart-panel">
+          <div class="block-head">
+            <h3>Vehicles waiting at A</h3>
+            <span class="muted" id="rp-chart-sub">after each green phase</span>
+          </div>
+          <div class="scroll-x"><canvas id="rp-chart" data-w="720" data-h="280"></canvas></div>
+          <div class="legend" id="rp-legend"></div>
+          <p class="hint">Each controller gets the same arrivals and the same sensor errors. The white line on each map is the 66 s cycle: main green, clearance, side green, clearance.</p>
+        </div>
+        <aside class="readout">
+          <div class="block-head">
+            <h3>Cycle arithmetic</h3>
+            <span class="badge ok" id="rp-rule-badge">Bottleneck</span>
+          </div>
+          <div id="rp-readout"></div>
+          <p class="hint">Keyboard: <kbd>Space</kbd> play / pause, <kbd>→</kbd> step one cycle.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============ RULE LAB ============ -->
+    <section id="tab-lab" class="tab" role="tabpanel">
+      <div class="view-head">
+        <span class="view-no">02</span>
+        <h2>Rule lab</h2>
+        <p>Move the queues and the sensor error. The five-step rule answers in one green phase.</p>
+      </div>
+
+      <div class="lab-top">
+        <div class="lab-inputs">
+          <div class="block-head">
+            <h3>One-cycle rule calculator</h3>
+            <button id="lab-reset" class="btn small">Defaults</button>
+          </div>
+          <div class="presets" id="lab-presets">
+            <span class="chips-label">Presets</span>
+            <button class="chip" data-preset="deck">Deck example</button>
+            <button class="chip" data-preset="full">Block full</button>
+            <button class="chip" data-preset="clear">Clear exit</button>
+            <button class="chip" data-preset="heavy">Heavy main queue</button>
+          </div>
+          <div class="slider-grid">
+            <div class="slider-row">
+              <label for="lab-M">Main queue <b>M</b></label>
+              <input id="lab-M" type="range" min="0" max="60" step="1" value="32">
+              <output id="lab-M-out">32</output>
+            </div>
+            <div class="slider-row">
+              <label for="lab-S">Side queue <b>S</b></label>
+              <input id="lab-S" type="range" min="0" max="60" step="1" value="22">
+              <output id="lab-S-out">22</output>
+            </div>
+            <div class="slider-row">
+              <label for="lab-L">Vehicles in block <b>L</b></label>
+              <input id="lab-L" type="range" min="0" max="30" step="1" value="23">
+              <output id="lab-L-out">23</output>
+            </div>
+            <div class="slider-row">
+              <label for="lab-b">B releases per cycle <b>b</b></label>
+              <input id="lab-b" type="range" min="0" max="30" step="1" value="0">
+              <output id="lab-b-out">0</output>
+            </div>
+            <div class="slider-row">
+              <label for="lab-error">Sensor error <b>e</b></label>
+              <input id="lab-error" type="range" min="-5" max="5" step="1" value="-1">
+              <output id="lab-error-out">−1</output>
+            </div>
+            <div class="slider-row">
+              <label for="lab-margin">Safety margin <b>m</b></label>
+              <input id="lab-margin" type="range" min="0" max="5" step="1" value="2">
+              <output id="lab-margin-out">2</output>
+            </div>
+          </div>
+          <p class="hint">The sensor reports free space with error <b>e</b>. The controller protects up to <b>U = reading + m</b> free spaces, so a negative error cannot cost main-road departures.</p>
+        </div>
+
+        <div class="lab-sheet">
+          <div class="block-head">
+            <h3>Rule pipeline</h3>
+            <span class="muted">one green phase · 30 slots of 2 s</span>
+          </div>
+          <div id="lab-pipeline" class="pipeline"></div>
+          <div id="lab-results" class="result-grid"></div>
+        </div>
+      </div>
+
+      <div class="lab-mid">
+        <div class="lab-cost">
+          <div class="block-head">
+            <h3>Queue cost J(g)</h3>
+            <span class="muted">vermilion = queue-only minimum g0 · green outline = g*</span>
+          </div>
+          <div class="scroll-x"><canvas id="lab-cost-chart" data-w="720" data-h="250"></canvas></div>
+          <p class="hint">J(g) = [M − g]₊² + [S − (30 − g)]₊². Queue-only timing minimises this cost. It has no term for free space R.</p>
+        </div>
+        <div class="lab-proof">
+          <div class="block-head">
+            <h3>One-cycle guarantee</h3>
+            <span class="badge ok" id="lab-guarantee-badge">holds for this state</span>
+          </div>
+          <div id="lab-guarantee" class="checks"></div>
+          <p class="hint">For every R ≤ U the main road can use at most min(g0, M, U) slots. TRAFFIQ keeps exactly that many. Past U the loss is at most R − U vehicles in one cycle.</p>
+        </div>
+      </div>
+
+      <div class="lab-sweep">
+        <div class="block-head">
+          <h3>Price of the margin · bottleneck test</h3>
+          <div class="chips" id="lab-sweep-toggle">
+            <button class="chip active" data-metric="loss_cycles">Cycles with loss</button>
+            <button class="chip" data-metric="mean_queue">Mean queue</button>
+          </div>
+        </div>
+        <div class="scroll-x"><canvas id="lab-sweep-chart" data-w="720" data-h="260"></canvas></div>
+        <div class="legend" id="lab-sweep-legend"></div>
+        <p class="hint">100 seeds × 60 cycles per bar. A larger margin removes lost main-road departures, but gives the side road slightly less green.</p>
+      </div>
+    </section>
+
+    <!-- ============ BENCHMARK ============ -->
+    <section id="tab-bench" class="tab" role="tabpanel">
+      <div class="view-head">
+        <span class="view-no">03</span>
+        <h2>Benchmark</h2>
+        <p>Three controllers, three scenarios, identical arrivals on every run.</p>
+      </div>
+
+      <div class="seg" id="bench-scenarios"></div>
+      <div class="kpi-row" id="bench-kpis"></div>
+
+      <div class="bench-main">
+        <div class="bench-chart-block">
+          <div class="block-head">
+            <h3 id="bench-chart-title">Vehicles waiting at A, by cycle</h3>
+            <span class="muted" id="bench-chart-sub"></span>
+          </div>
+          <div class="scroll-x"><canvas id="bench-chart" data-w="720" data-h="300"></canvas></div>
+          <div class="legend" id="bench-legend"></div>
+        </div>
+        <div class="bench-table-block">
+          <div class="block-head"><h3>Results table</h3><span class="muted">100 seeds</span></div>
+          <div id="bench-table"></div>
+          <div class="callout" id="bench-ci"></div>
+        </div>
+      </div>
+
+      <div class="bench-secondary">
+        <div class="bench-sensor-block">
+          <div class="block-head"><h3>Sensor error: how much error can the rule take?</h3><span class="muted">bottleneck</span></div>
+          <div id="bench-sensor"></div>
+          <p class="hint">A loss means fewer main-road vehicles crossed than queue-only timing from the same state. Each row: 100 runs of 60 cycles.</p>
+        </div>
+        <div class="bench-notes-block">
+          <div class="block-head"><h3>Proof check and honest limits</h3></div>
+          <div id="bench-verify" class="checks"></div>
+          <ul class="limits">
+            <li>Evidence comes from a queue model, not from field data.</li>
+            <li>One vehicle per 2-second slot is a modelling assumption.</li>
+            <li>A sustained shortage of downstream capacity cannot be removed: every controller’s queue rises in the peak test.</li>
+            <li>Next test: replay in a microsimulator with turning vehicles and count completed trips.</li>
+          </ul>
+          <pre class="code">python -m traffiq.experiments
+python -m traffiq.cli demo
+python -m traffiq.cli verify</pre>
+        </div>
+      </div>
+      <p class="note" id="bench-note"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span class="footer-lead">TRAFFIQ · prototype v2</span>
+      <span>Reference engine <code>traffiq/</code> + interactive lab <code>app/</code></span>
+      <span class="muted">Ramanujan MathMode 2026 · Problem P4 · Amrita Vishwa Vidyapeetham, Chennai</span>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

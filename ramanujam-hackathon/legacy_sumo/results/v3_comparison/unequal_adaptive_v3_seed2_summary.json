@@ -1,0 +1,26 @@
+{
+  "tag": "unequal_adaptive_v3_seed2",
+  "controller": "AdaptiveController",
+  "duration": 1800,
+  "seed": 2,
+  "rates": {
+    "N": 700,
+    "S": 700,
+    "E": 200,
+    "W": 200
+  },
+  "avg_waiting_time": 60.267,
+  "p95_waiting_time": 223.1,
+  "max_vehicle_wait": 263.0,
+  "avg_travel_time": 130.693,
+  "avg_queue_length": 26.153,
+  "max_queue_length": 62,
+  "throughput": 720,
+  "vehicles_still_in_network_at_end": 69,
+  "max_waiting_per_direction": {
+    "N": 2012.0,
+    "S": 134.0,
+    "E": 1294.0,
+    "W": 1200.0
+  }
+}
